@@ -51,10 +51,22 @@ def _clean_text(series: pd.Series, missing: str = "unknown") -> pd.Series:
     return out.where(out.notna() & (out != "") & (out != "nan"), missing).astype(str)
 
 
-def build_patient_table(raw: pd.DataFrame, n_genes: int = 40) -> tuple[pd.DataFrame, list[str]]:
-    """Retourne (tableau patients, liste des transcrits retenus)."""
+def build_patient_table(
+    raw: pd.DataFrame,
+    n_genes: int = 40,
+    excluded_classes: list[str] | None = None,
+    excluded_features: list[str] | None = None,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Retourne (tableau patients, liste des transcrits retenus).
+
+    excluded_classes  : types de cancer retirés (voir data.excluded_classes)
+    excluded_features : variables cliniques retirées (voir data.excluded_features)
+    """
     c = RAW_COLUMNS
     raw = raw.dropna(subset=[c["patient"], c["target"]]).copy()
+    raw[c["target"]] = raw[c["target"]].str.strip()
+    if excluded_classes:
+        raw = raw[~raw[c["target"]].isin(excluded_classes)]
     raw["is_mutated"] = raw[c["mutated"]].fillna("") != raw[c["wildtype"]].fillna("")
     mutated = raw[raw["is_mutated"]]
 
@@ -82,6 +94,7 @@ def build_patient_table(raw: pd.DataFrame, n_genes: int = 40) -> tuple[pd.DataFr
         .reindex(columns=genes, fill_value=0)
     )
 
+    clinical = clinical.drop(columns=[f for f in (excluded_features or []) if f in clinical.columns])
     table = clinical.join(n_mutations).join(presence)
     table["n_mutations"] = table["n_mutations"].fillna(0).astype(int)
     table[genes] = table[genes].fillna(0).astype(int)
@@ -98,22 +111,20 @@ def build_patient_table(raw: pd.DataFrame, n_genes: int = 40) -> tuple[pd.DataFr
 
 def feature_specs(table: pd.DataFrame, genes: list[str]) -> dict[str, Any]:
     """Liste des variables et exemple de formulaire, au format de config.yaml."""
-    ages = table["age"].dropna()
+    ages = table["age"].dropna() if "age" in table.columns else pd.Series(dtype=float)
     features = [{"name": g, "type": "binary", "group": "genetic"} for g in genes]
     features.append({"name": "n_mutations", "type": "count", "group": "genetic"})
-    features += [
-        {"name": "age", "type": "numeric", "group": "clinical", "min": 0, "max": 120},
-        {"name": "sex", "type": "categorical", "group": "clinical", "choices": sorted(table["sex"].unique().tolist())},
-        {"name": "stage", "type": "categorical", "group": "clinical", "choices": sorted(table["stage"].unique().tolist())},
-    ]
     # Exemple neutre (valeurs les plus fréquentes), pas un vrai patient.
-    example = {g: 0 for g in genes}
-    example.update(
-        n_mutations=int(table["n_mutations"].median()),
-        age=float(round(ages.median())) if len(ages) else 60.0,
-        sex=table["sex"].mode().iat[0],
-        stage=table["stage"].mode().iat[0],
-    )
+    example: dict[str, Any] = {g: 0 for g in genes}
+    example["n_mutations"] = int(table["n_mutations"].median())
+    if "age" in table.columns:
+        features.append({"name": "age", "type": "numeric", "group": "clinical", "min": 0, "max": 120})
+        example["age"] = float(round(ages.median())) if len(ages) else 60.0
+    for name in ("sex", "stage"):
+        if name in table.columns:
+            choices = sorted(table[name].unique().tolist())
+            features.append({"name": name, "type": "categorical", "group": "clinical", "choices": choices})
+            example[name] = table[name].mode().iat[0]
     return {"features": features, "example": example}
 
 

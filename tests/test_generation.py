@@ -53,3 +53,14 @@ def test_split_has_no_leak_and_tests_on_real_patients(tcga):
     assert not train_sources & test_sources
     assert (data.loc[X_test.index, "is_synthetic"] == 0).all()
     assert len(X_test) > 0
+
+
+def test_excluded_classes_and_features():
+    raw = make_fake_tcga()
+    patients, genes = build_patient_table(
+        raw, n_genes=10, excluded_classes=["Ovarian Cancer - AU"], excluded_features=["stage"]
+    )
+    assert "Ovarian Cancer - AU" not in set(patients["cancer_type"])
+    assert "stage" not in patients.columns
+    names = [f["name"] for f in feature_specs(patients, genes)["features"]]
+    assert "stage" not in names and "age" in names
