@@ -24,9 +24,9 @@ informations cliniques, puis servir le modèle validé via une API et un formula
 git clone https://github.com/jenna2307/projet-ml-cancer.git
 cd projet-ml-cancer
 
-# 1. Données (le vrai jeu, ou un jeu synthétique pour tester la chaîne)
-uv run python scripts/get_data.py --synthetic
-#    ou : uv run python scripts/get_data.py --url <URL du CSV>
+# 1. Données : télécharge le jeu TCGA, fait 1 ligne par patient,
+#    puis génère des patients pour atteindre 10 000 patients
+uv run python scripts/get_data.py --tcga
 
 # 2. Lancer tous les services
 docker compose up --build
@@ -35,8 +35,36 @@ docker compose up --build
 Aucun fichier `.env` n'est obligatoire : les valeurs par défaut suffisent en local.
 Pour les changer : `cp .env.example .env`, puis modifier `.env` (jamais versionné).
 
-> Le jeu synthétique est généré aléatoirement. Il sert uniquement à vérifier que la
-> pipeline, l'API et Docker fonctionnent ; ses résultats n'ont aucune valeur scientifique.
+Sans connexion à Hugging Face, `uv run python scripts/get_data.py --synthetic` crée un
+jeu de démonstration aléatoire (sans valeur scientifique) pour tester la chaîne.
+
+## Données
+
+Source : [seq-to-pheno/TCGA-Cancer-Variant-and-Clinical-Data](https://huggingface.co/datasets/seq-to-pheno/TCGA-Cancer-Variant-and-Clinical-Data)
+(licence MIT, données issues de TCGA/ICGC PCAWG). Le fichier contient ~80 000 lignes, mais
+une ligne est une protéine mutée d'un échantillon : il n'y a que 428 patients.
+
+`scripts/get_data.py --tcga` :
+
+1. regroupe les lignes en **une ligne par patient** (`data/patients_reels.csv`) :
+   type de cancer (cible), âge, sexe, stade, nombre de mutations, et 0/1 pour les
+   40 transcrits les plus souvent mutés ;
+2. **génère des patients** à partir des vrais pour atteindre 10 000 patients
+   (`data/dataset.csv`), avec l'accord de l'enseignant. Chaque patient généré est une
+   copie légèrement modifiée d'un vrai patient du même type (quelques gènes inversés,
+   petit bruit sur l'âge et le nombre de mutations), voir `src/training/augmentation.py` ;
+3. écrit la liste des variables dans `config/features_auto.yaml` (à commiter) : l'API et
+   le formulaire s'en servent automatiquement.
+
+Pour éviter la fuite de données :
+
+- les colonnes qui donnent la réponse (`Histology Abbreviation`, `Tumour Grade`) ou qui ne
+  sont connues qu'après le diagnostic (survie, statut vital) sont retirées ;
+- le découpage train/test se fait sur `source_patient_id` : un vrai patient et toutes ses
+  copies sont du même côté ;
+- le score est calculé **uniquement sur les vrais patients** du jeu de test.
+
+Réglages dans `config/config.yaml`, section `generation`.
 
 ## Scénario de démonstration
 
@@ -121,6 +149,7 @@ uv run pytest
 | `tests/test_validation.py` | décision au-dessus, en dessous et à la limite du seuil |
 | `tests/test_api.py` | `/predict` valide (et ligne créée en base), invalide, sans modèle |
 | `tests/test_training.py` | un entraînement refusé ne remplace pas le champion |
+| `tests/test_generation.py` | une ligne par patient, colonnes de fuite retirées, patients générés, découpage sans fuite |
 
 Vérification complète à faire avant la livraison : `docker compose up --build` depuis un clone propre.
 

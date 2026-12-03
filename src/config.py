@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -56,7 +57,20 @@ def load_config(path: Path | str | None = None) -> dict[str, Any]:
     """Lit config/config.yaml."""
     path = Path(path) if path else get_settings().config_path
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        config = yaml.safe_load(f)
+    # Variables générées à partir du vrai jeu (scripts/get_data.py --tcga).
+    # Tant que ce fichier n'existe pas, ce sont les variables de démonstration
+    # de config.yaml qui sont utilisées.
+    # Les tests forcent les variables de démonstration (IGNORE_FEATURES_FILE=1).
+    features_file = config.get("features_file")
+    if os.getenv("IGNORE_FEATURES_FILE") == "1":
+        features_file = None
+    if features_file and (ROOT_DIR / features_file).exists():
+        with open(ROOT_DIR / features_file, encoding="utf-8") as f:
+            auto = yaml.safe_load(f)
+        config["features"] = auto["features"]
+        config["example"] = auto.get("example", config.get("example"))
+    return config
 
 
 def get_threshold(config: dict[str, Any], settings: Settings | None = None) -> float:

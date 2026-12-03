@@ -1,21 +1,34 @@
 # Configuration du projet.
-# Les noms de colonnes ci-dessous sont des exemples : ils correspondent au
-# jeu de données synthétique de scripts/get_data.py. Adaptez-les au vrai
-# jeu de données une fois validé par l'enseignant.
+#
+# Jeu de données : seq-to-pheno/TCGA-Cancer-Variant-and-Clinical-Data (Hugging Face),
+# transformé en une ligne par patient, complété par des patients générés
+# (voir scripts/get_data.py --tcga et src/training/augmentation.py).
+
+# Variables réelles, écrites par scripts/get_data.py --tcga. Si ce fichier
+# n'existe pas encore, les variables de démonstration plus bas sont utilisées.
+features_file: config/features_auto.yaml
 
 data:
   target: cancer_type
-  # Colonne qui identifie le patient : sert à découper train/test par patient.
-  group_column: patient_id
-  # Colonnes à supprimer car elles révèlent directement la cible (fuite).
+  # Découpage train/test par patient d'origine : un vrai patient et tous les
+  # patients générés à partir de lui restent du même côté (pas de fuite).
+  group_column: source_patient_id
+  # 1 = patient généré, 0 = vrai patient. Le test se fait sur les vrais patients.
+  synthetic_column: is_synthetic
+  # Colonnes à supprimer car elles révèlent directement la cible (fuite) ou ne
+  # sont connues qu'après le diagnostic.
   leakage_columns:
+    - Histology Abbreviation
+    - Tumour Grade
+    - Donor Survival Time
+    - Donor Vital Status
     - primary_site
     - oncotree_code
   # Les types de cancer avec moins d'exemples sont regroupés en "autre".
   min_class_count: 20
   rare_class_label: autre
 
-# Variables explicatives.
+# Variables de démonstration (jeu synthétique de scripts/get_data.py --synthetic).
 #   type   : binary (0/1), count (entier >= 0), numeric ou categorical
 #   group  : genetic ou clinical (sert à l'approche 1 vs approche 2)
 features:
@@ -75,7 +88,20 @@ training:
       class_weight: balanced
       n_jobs: -1
 
+# Génération de patients à partir des vrais (scripts/get_data.py --tcga).
+generation:
+  n_patients: 10000
+  # Même nombre de patients par type de cancer.
+  balance: true
+  # Probabilité d'inverser chaque gène muté / non muté d'une copie.
+  flip_prob: 0.03
+  # Bruit sur l'âge (en années) et sur le nombre de mutations (relatif).
+  age_noise: 3.0
+  count_noise: 0.15
+
 validation:
+  # Évaluer uniquement sur les vrais patients du jeu de test.
+  evaluate_on_real_only: true
   # Métrique principale et sens de comparaison au seuil.
   metric: f1_macro
   direction: maximize
