@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prédiction du type de cancer</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+<main>
+  <h1>Prédiction du type de cancer</h1>
+  <p class="hint">Remplissez les variables puis lancez la prédiction. <a href="/?example=true">Remplir avec un exemple</a></p>
+
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+  {% if result %}
+  <div class="result">
+    <h2>Résultat : {{ result.prediction }}</h2>
+    <p>Version du modèle : <strong>{{ result.model_version }}</strong> · Inférence n° <code>{{ result.inference_id }}</code></p>
+    {% if result.probabilities %}
+    <table>
+      <tr><th>Type</th><th>Probabilité</th></tr>
+      {% for label, p in result.probabilities | dictsort(by='value', reverse=true) %}
+      <tr><td>{{ label }}</td><td>{{ '%.1f' | format(p * 100) }} %</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if features %}
+  <form method="post">
+    {% for group, label in [('genetic', 'Données génétiques'), ('clinical', 'Données cliniques')] %}
+    <fieldset>
+      <legend>{{ label }}</legend>
+      <div class="grid">
+      {% for f in features if f.group == group %}
+        <label>{{ f.name }}
+          {% if f.type == 'categorical' %}
+          <select name="{{ f.name }}" required>
+            <option value="">--</option>
+            {% for c in f.choices %}<option value="{{ c }}" {% if values.get(f.name) | string == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select>
+          {% else %}
+          <input type="number" name="{{ f.name }}" required
+                 value="{{ values.get(f.name, '') }}"
+                 {% if f.type in ['binary', 'count'] %}min="0" step="1"{% else %}step="any"{% endif %}
+                 {% if f.type == 'binary' %}max="1"{% endif %}
+                 {% if f.min is defined %}min="{{ f.min }}"{% endif %}
+                 {% if f.max is defined %}max="{{ f.max }}"{% endif %}>
+          {% endif %}
+        </label>
+      {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <button type="submit">Prédire</button>
+  </form>
+  {% endif %}
+</main>
+</body>
+</html>

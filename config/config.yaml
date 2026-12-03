@@ -1,0 +1,83 @@
+# Configuration du projet.
+# Les noms de colonnes ci-dessous sont des exemples : ils correspondent au
+# jeu de données synthétique de scripts/get_data.py. Adaptez-les au vrai
+# jeu de données une fois validé par l'enseignant.
+
+data:
+  target: cancer_type
+  # Colonne qui identifie le patient : sert à découper train/test par patient.
+  group_column: patient_id
+  # Colonnes à supprimer car elles révèlent directement la cible (fuite).
+  leakage_columns:
+    - primary_site
+    - oncotree_code
+  # Les types de cancer avec moins d'exemples sont regroupés en "autre".
+  min_class_count: 20
+  rare_class_label: autre
+
+# Variables explicatives.
+#   type   : binary (0/1), count (entier >= 0), numeric ou categorical
+#   group  : genetic ou clinical (sert à l'approche 1 vs approche 2)
+features:
+  - {name: TP53, type: count, group: genetic}
+  - {name: KRAS, type: count, group: genetic}
+  - {name: PIK3CA, type: count, group: genetic}
+  - {name: APC, type: count, group: genetic}
+  - {name: EGFR, type: count, group: genetic}
+  - {name: BRAF, type: count, group: genetic}
+  - {name: PTEN, type: count, group: genetic}
+  - {name: IDH1, type: count, group: genetic}
+  - {name: BRCA1, type: count, group: genetic}
+  - {name: BRCA2, type: count, group: genetic}
+  - {name: CDKN2A, type: count, group: genetic}
+  - {name: ARID1A, type: count, group: genetic}
+  - {name: age, type: numeric, group: clinical, min: 0, max: 120}
+  - {name: sex, type: categorical, group: clinical, choices: [F, M]}
+  - {name: smoking_status, type: categorical, group: clinical, choices: [never, former, current]}
+
+# Exemple utilisé par le bouton "Exemple" du formulaire.
+example:
+  TP53: 1
+  KRAS: 1
+  PIK3CA: 0
+  APC: 0
+  EGFR: 0
+  BRAF: 0
+  PTEN: 0
+  IDH1: 0
+  BRCA1: 0
+  BRCA2: 0
+  CDKN2A: 1
+  ARID1A: 0
+  age: 64
+  sex: M
+  smoking_status: current
+
+training:
+  # Approche 1 : genetic_only / Approche 2 : genetic_clinical
+  approach: genetic_clinical
+  # T1 : binary (présence/absence de mutation)
+  # T2 : kbest  (comptes standardisés + sélection des k meilleures variables)
+  transformation: binary
+  # logistic_regression ou random_forest
+  model: random_forest
+  k_best: 8
+  test_size: 0.2
+  random_state: 42
+  models:
+    logistic_regression:
+      C: 1.0
+      max_iter: 2000
+      class_weight: balanced
+    random_forest:
+      n_estimators: 300
+      max_depth: null
+      class_weight: balanced
+      n_jobs: -1
+
+validation:
+  # Métrique principale et sens de comparaison au seuil.
+  metric: f1_macro
+  direction: maximize
+  # Valeur par défaut, remplacée par la variable d'environnement MODEL_THRESHOLD.
+  threshold: 0.60

@@ -1,0 +1,37 @@
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Caches Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+
+# Données : jamais dans Git
+data/*
+!data/.gitkeep
+*.csv
+*.parquet
+*.tsv
+*.xlsx
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# MLflow et volumes locaux
+mlruns/
+mlartifacts/
+mlflow.db
+*.db
+pgdata/
+
+# Divers
+.DS_Store
+.idea/
+.vscode/
