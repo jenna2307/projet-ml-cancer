@@ -14,9 +14,12 @@ data:
   # patients générés à partir de lui restent du même côté (pas de fuite).
   group_column: source_patient_id
   # Types de cancer retirés avant de générer des patients (nom exact de "Cancer Type").
-  excluded_classes: []
+  excluded_classes:
+    - Esophageal Adenocarcinoma - UK
+
   # Variables cliniques retirées du jeu TCGA (parmi : age, sex, stage).
-  excluded_features: []
+  excluded_features:
+    - stage
   # 1 = patient généré, 0 = vrai patient. Le test se fait sur les vrais patients.
   synthetic_column: is_synthetic
   # Colonnes à supprimer car elles révèlent directement la cible (fuite) ou ne
