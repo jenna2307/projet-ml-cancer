@@ -88,11 +88,16 @@ def build_tcga(args: argparse.Namespace) -> None:
         print(f"Téléchargement de {TCGA_URL} (~190 Mo)...")
         urllib.request.urlretrieve(TCGA_URL, raw_path)
 
-    patients, genes = build_patient_table(read_raw(raw_path), n_genes=args.n_genes)
+    config = load_config(ROOT / "config" / "config.yaml")
+    patients, genes = build_patient_table(
+        read_raw(raw_path),
+        n_genes=args.n_genes,
+        excluded_classes=config["data"].get("excluded_classes"),
+        excluded_features=config["data"].get("excluded_features"),
+    )
     patients.to_csv(ROOT / "data" / "patients_reels.csv", index=False)
 
     specs = feature_specs(patients, genes)
-    config = load_config(ROOT / "config" / "config.yaml")
     write_feature_file(specs, ROOT / config["features_file"])
     config.update(specs)
 
