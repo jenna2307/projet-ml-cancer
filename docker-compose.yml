@@ -1,0 +1,118 @@
+# Lancement : docker compose up --build
+# Avec Jupyter : docker compose --profile experiment up --build
+#
+# Les valeurs par défaut permettent de lancer le projet sans fichier .env.
+# Pour les changer, copiez .env.example en .env.
+
+x-app-env: &app-env
+  POSTGRES_USER: ${POSTGRES_USER:-app}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+  POSTGRES_DB: ${POSTGRES_DB:-app}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  MODEL_NAME: ${MODEL_NAME:-cancer-type-classifier}
+  MODEL_ALIAS: ${MODEL_ALIAS:-champion}
+  MODEL_THRESHOLD: ${MODEL_THRESHOLD:-0.60}
+  DATA_PATH: /app/data/dataset.csv
+  TRAIN_API_KEY: ${TRAIN_API_KEY:-}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mlflow:
+    build:
+      context: .
+      target: app
+    image: projet-ml-cancer-app
+    command: >
+      mlflow server
+      --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql+psycopg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-change_me}@postgres:5432/mlflow
+      --artifacts-destination /mlartifacts
+      --serve-artifacts
+      --allowed-hosts "*"
+    volumes:
+      - mlartifacts:/mlartifacts
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      target: app
+    image: projet-ml-cancer-app
+    environment: *app-env
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  ui:
+    build:
+      context: .
+      target: app
+    image: projet-ml-cancer-app
+    command: uvicorn src.ui.app:app --host 0.0.0.0 --port 8080
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  jupyter:
+    profiles: ["experiment"]
+    build:
+      context: .
+      target: jupyter
+    environment:
+      <<: *app-env
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:-change_me}
+    volumes:
+      - ./notebooks:/app/notebooks
+      - ./data:/app/data
+      - ./src:/app/src
+    ports:
+      - "8888:8888"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  mlartifacts:

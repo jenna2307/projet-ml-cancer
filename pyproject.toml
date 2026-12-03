@@ -1,0 +1,40 @@
+[project]
+name = "projet-ml-cancer"
+version = "0.1.0"
+description = "Prédiction du type de cancer à partir de données génétiques et cliniques, servie en production avec FastAPI, MLflow et PostgreSQL."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "pydantic-settings",
+    "jinja2",
+    "python-multipart",
+    "httpx",
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "mlflow",
+    "sqlalchemy",
+    "psycopg[binary]",
+    "pyyaml",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+notebook = [
+    "jupyterlab",
+    "matplotlib",
+    "seaborn",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
