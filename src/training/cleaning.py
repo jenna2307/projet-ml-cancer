@@ -67,10 +67,17 @@ def clean_training_data(df: pd.DataFrame, config: dict[str, Any]) -> pd.DataFram
     """Nettoie le jeu d'entraînement complet (cible et colonne patient comprises)."""
     data_cfg = config["data"]
     target, group = data_cfg["target"], data_cfg.get("group_column")
+    synthetic = data_cfg.get("synthetic_column")
     n_start = len(df)
 
     df = df.drop(columns=[c for c in data_cfg.get("leakage_columns", []) if c in df.columns])
-    df = df.drop_duplicates()
+    # Doublons exacts uniquement parmi les vrais patients : deux patients générés
+    # identiques sont possibles et voulus.
+    if synthetic and synthetic in df.columns:
+        is_real = df[synthetic].fillna(0).astype(int) == 0
+        df = pd.concat([df[is_real].drop_duplicates(), df[~is_real]])
+    else:
+        df = df.drop_duplicates()
     df = df[df[target].notna()].copy()
     df[target] = df[target].astype(str).str.strip().str.lower()
 
@@ -81,7 +88,7 @@ def clean_training_data(df: pd.DataFrame, config: dict[str, Any]) -> pd.DataFram
         df.loc[df[target].isin(rare), target] = data_cfg.get("rare_class_label", "autre")
 
     features = normalize_features(df, config["features"])
-    keep = [target] + ([group] if group and group in df.columns else [])
+    keep = [target] + [c for c in (group, synthetic) if c and c in df.columns]
     cleaned = pd.concat([features, df[keep]], axis=1).reset_index(drop=True)
 
     logger.info(

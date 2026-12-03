@@ -20,6 +20,8 @@ def split_data(df: pd.DataFrame, config: dict[str, Any], feature_names: list[str
     """
     target = config["data"]["target"]
     group = config["data"].get("group_column")
+    synthetic = config["data"].get("synthetic_column")
+    real_only = config.get("validation", {}).get("evaluate_on_real_only", False)
     test_size = config["training"]["test_size"]
     seed = config["training"]["random_state"]
     X, y = df[feature_names], df[target]
@@ -33,6 +35,9 @@ def split_data(df: pd.DataFrame, config: dict[str, Any], feature_names: list[str
             logger.warning("StratifiedGroupKFold impossible, repli sur GroupShuffleSplit")
             splitter = GroupShuffleSplit(n_splits=1, test_size=test_size, random_state=seed)
             train_idx, test_idx = next(splitter.split(X, y, groups=df[group]))
+        if real_only and synthetic and synthetic in df.columns:
+            # Le score est calculé sur les vrais patients uniquement.
+            test_idx = test_idx[df[synthetic].to_numpy()[test_idx] == 0]
         return X.iloc[train_idx], X.iloc[test_idx], y.iloc[train_idx], y.iloc[test_idx]
 
     return train_test_split(X, y, test_size=test_size, random_state=seed, stratify=y)

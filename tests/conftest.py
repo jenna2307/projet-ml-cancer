@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 # Les tests utilisent SQLite : ils ne demandent ni PostgreSQL ni MLflow lancés.
+os.environ["IGNORE_FEATURES_FILE"] = "1"
 os.environ.setdefault("DATABASE_URL", "sqlite:///" + str(ROOT / ".pytest_cache" / "test.db"))
 (ROOT / ".pytest_cache").mkdir(exist_ok=True)
 
