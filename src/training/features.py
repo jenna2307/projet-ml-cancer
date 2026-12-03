@@ -1,9 +1,11 @@
 """Transformations et modèles : construction de la Pipeline scikit-learn.
 
 Deux stratégies de transformation sont comparées :
-- T1 "binary" : présence/absence de mutation pour chaque gène
-- T2 "kbest"  : comptes de mutations standardisés + sélection des k
-                variables les plus informatives (SelectKBest)
+- T1 "binary" : présence/absence de mutation pour chaque gène (0/1).
+                Le nombre total de mutations est passé au log puis
+                standardisé (le binariser donnerait 1 pour tout le monde).
+- T2 "kbest"  : toutes les variables génétiques standardisées, puis on
+                garde seulement les k plus informatives (SelectKBest).
 """
 
 from __future__ import annotations
@@ -16,10 +18,13 @@ from sklearn.feature_selection import SelectKBest, f_classif
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import Binarizer, OneHotEncoder, StandardScaler
+import numpy as np
+from sklearn.preprocessing import Binarizer, FunctionTransformer, OneHotEncoder, StandardScaler
 
 TRANSFORMATIONS = ("binary", "kbest")
 MODELS = ("logistic_regression", "random_forest")
+# Nombre total de mutations du patient (voir build_dataset.feature_specs).
+TOTAL_MUTATIONS = "n_mutations"
 
 
 def build_preprocessor(specs: list[dict[str, Any]], transformation: str) -> ColumnTransformer:
@@ -27,23 +32,26 @@ def build_preprocessor(specs: list[dict[str, Any]], transformation: str) -> Colu
         raise ValueError(f"Transformation inconnue : {transformation!r}")
 
     genetic = [f["name"] for f in specs if f["type"] in {"binary", "count"}]
+    # Une variable par gène d'un côté, le total de mutations de l'autre.
+    genes = [name for name in genetic if name != TOTAL_MUTATIONS]
+    counts = [name for name in genetic if name == TOTAL_MUTATIONS]
     numeric = [f["name"] for f in specs if f["type"] == "numeric"]
     categorical = [f["name"] for f in specs if f["type"] == "categorical"]
 
-    if transformation == "binary":
-        genetic_steps = [
-            ("impute", SimpleImputer(strategy="constant", fill_value=0)),
-            ("binarize", Binarizer(threshold=0)),
-        ]
-    else:
-        genetic_steps = [
-            ("impute", SimpleImputer(strategy="constant", fill_value=0)),
-            ("scale", StandardScaler()),
-        ]
-
+    zero = ("impute", SimpleImputer(strategy="constant", fill_value=0))
     transformers = []
-    if genetic:
-        transformers.append(("genetic", Pipeline(genetic_steps), genetic))
+    if transformation == "binary":
+        if genes:
+            transformers.append(("genes", Pipeline([zero, ("binarize", Binarizer(threshold=0))]), genes))
+        if counts:
+            transformers.append((
+                "counts",
+                Pipeline([zero, ("log", FunctionTransformer(np.log1p)), ("scale", StandardScaler())]),
+                counts,
+            ))
+    elif genes or counts:
+        transformers.append(("genetic", Pipeline([zero, ("scale", StandardScaler())]), genes + counts))
+
     if numeric:
         transformers.append((
             "numeric",
