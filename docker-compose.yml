@@ -13,7 +13,7 @@ x-app-env: &app-env
   MLFLOW_TRACKING_URI: http://mlflow:5000
   MODEL_NAME: ${MODEL_NAME:-cancer-type-classifier}
   MODEL_ALIAS: ${MODEL_ALIAS:-champion}
-  MODEL_THRESHOLD: ${MODEL_THRESHOLD:-0.60}
+  MODEL_THRESHOLD: ${MODEL_THRESHOLD:-0.75}
   DATA_PATH: /app/data/dataset.csv
   TRAIN_API_KEY: ${TRAIN_API_KEY:-}
 

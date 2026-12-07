@@ -69,15 +69,15 @@ Réglages dans `config/config.yaml`, section `generation`.
 ## Scénario de démonstration
 
 ```bash
-# 1. Entraînement refusé : le seuil est trop haut pour ce modèle
+# 1. Entraînement refusé : T2 (kbest) fait environ 0.45, sous le seuil de 0.75
 curl -X POST localhost:8000/train -H "Content-Type: application/json" \
-     -d '{"model": "random_forest"}'
+     -d '{"transformation": "kbest"}'
 #   -> "status": "rejected", "promoted": false, aucun modèle actif
 
 # 2. Entraînement accepté
 curl -X POST localhost:8000/train -H "Content-Type: application/json" \
-     -d '{"model": "logistic_regression", "approach": "genetic_only"}'
-#   -> "status": "promoted", "model_version": "1", alias champion
+     -d '{"model": "logistic_regression", "transformation": "binary", "approach": "genetic_clinical"}'
+#   -> "status": "promoted" (environ 0.82), "model_version": "1", alias champion
 
 # 3. Prédiction : ouvrir http://localhost:8080, cliquer sur « Remplir avec un exemple », puis « Prédire »
 
