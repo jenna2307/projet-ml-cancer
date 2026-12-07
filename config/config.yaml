@@ -80,7 +80,7 @@ training:
   # T2 : kbest  (comptes standardisés + sélection des k meilleures variables)
   transformation: binary
   # logistic_regression ou random_forest
-  model: random_forest
+  model: logistic_regression
   k_best: 8
   test_size: 0.2
   random_state: 42
