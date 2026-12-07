@@ -113,4 +113,6 @@ validation:
   metric: f1_macro
   direction: maximize
   # Valeur par défaut, remplacée par la variable d'environnement MODEL_THRESHOLD.
-  threshold: 0.60
+  # 0.75 : le modèle retenu fait 0.825 (écart-type 0.014), les modèles faibles
+  # (T2 ~0.45, gènes seuls + random forest 0.68) sont refusés. Voir notebook 02.
+  threshold: 0.75
