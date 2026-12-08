@@ -103,6 +103,8 @@ enregistré dans MLflow avec le tag `decision=rejected`, mais ne remplace jamais
 Codes d'erreur : `422` entrée invalide, `503` aucun modèle validé ou MLflow injoignable,
 `400` données d'entraînement absentes, `401` clé `X-API-Key` invalide (si `TRAIN_API_KEY` est défini).
 
+TRAIN_API_KEY est vide par défaut, donc /train est ouvert pour la démo. Les variables de /predict sont décrites dans config/features_auto.yaml (ou via GET /schema)
+
 ## Pipeline d'entraînement
 
 `src/training/` contient les trois étapes :
