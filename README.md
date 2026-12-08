@@ -84,10 +84,8 @@ curl -X POST localhost:8000/train -H "Content-Type: application/json" \
 # 4. Version MLflow utilisée : http://localhost:5000 > Models > cancer-type-classifier
 
 # 5. Ligne créée en base
-## pour la demo tache 15
-#$ docker compose exec postgres psql -U app -d app -c "SELECT id, created_at, prediction, model_version, status FROM inferences ORDER BY created_at DESC LIMIT 5;"
 docker compose exec postgres psql -U app -d app \
-  -c "SELECT id, created_at, prediction, model_version, status FROM inferences;"
+  -c "SELECT id, created_at, prediction, model_version, status FROM inferences ORDER BY created_at DESC LIMIT 5;"
 ```
 
 Le seuil se règle avec `MODEL_THRESHOLD` (dans `.env`) : un modèle sous le seuil est
@@ -105,7 +103,7 @@ enregistré dans MLflow avec le tag `decision=rejected`, mais ne remplace jamais
 Codes d'erreur : `422` entrée invalide, `503` aucun modèle validé ou MLflow injoignable,
 `400` données d'entraînement absentes, `401` clé `X-API-Key` invalide (si `TRAIN_API_KEY` est défini).
 
-TRAIN_API_KEY est vide par défaut, donc /train est ouvert pour la démo. Les variables de /predict sont décrites dans config/features_auto.yaml (ou via GET /schema)
+`TRAIN_API_KEY` est vide par défaut, donc `/train` est ouvert pour la démo. Les variables de `/predict` sont décrites dans `config/features_auto.yaml` (ou via `GET /schema`).
 
 ## Pipeline d'entraînement
 
@@ -194,5 +192,3 @@ tests/             tests locaux
 | Modèles, comparaison et MLflow | @ayabensaid81-alt |
 | API FastAPI et PostgreSQL | @MajdSalem |
 | Formulaire, Docker, README et démo | @oumamaelhajjami |
-## pour la demo tache 15
-$ docker compose exec postgres psql -U app -d app -c "SELECT id, created_at, prediction, model_version, status FROM inferences ORDER BY created_at DESC LIMIT 5;"
