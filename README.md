@@ -84,6 +84,8 @@ curl -X POST localhost:8000/train -H "Content-Type: application/json" \
 # 4. Version MLflow utilisée : http://localhost:5000 > Models > cancer-type-classifier
 
 # 5. Ligne créée en base
+## pour la demo tache 15
+#$ docker compose exec postgres psql -U app -d app -c "SELECT id, created_at, prediction, model_version, status FROM inferences ORDER BY created_at DESC LIMIT 5;"
 docker compose exec postgres psql -U app -d app \
   -c "SELECT id, created_at, prediction, model_version, status FROM inferences;"
 ```
