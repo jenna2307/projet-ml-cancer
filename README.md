@@ -192,3 +192,5 @@ tests/             tests locaux
 | Modèles, comparaison et MLflow | @ayabensaid81-alt |
 | API FastAPI et PostgreSQL | @MajdSalem |
 | Formulaire, Docker, README et démo | @oumamaelhajjami |
+## pour la demo tache 15
+$ docker compose exec postgres psql -U app -d app -c "SELECT id, created_at, prediction, model_version, status FROM inferences ORDER BY created_at DESC LIMIT 5;"
