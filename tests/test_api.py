@@ -89,3 +89,16 @@ def test_predict_without_champion_returns_503(client, config):
     app.dependency_overrides[get_model_store] = lambda: FakeStore(None)
     response = client.post("/predict", json=config["example"])
     assert response.status_code == 503
+
+def test_predict_age_too_high_returns_422(client, config):
+    bad = {**config["example"], "age": 300}
+    response = client.post("/predict", json=bad)
+    assert response.status_code == 422
+    fields = {err["loc"][-1] for err in response.json()["detail"]}
+    assert "age" in fields
+
+
+def test_invalid_predict_is_not_saved(client, config, db_session):
+    bad = {**config["example"], "age": 300}
+    client.post("/predict", json=bad)
+    assert db_session.query(Inference).count() == 0
