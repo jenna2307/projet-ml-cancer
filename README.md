@@ -432,6 +432,8 @@ Le seuil se règle avec `MODEL_THRESHOLD` (dans `.env`) : un modèle sous le seu
 
 Codes d'erreur : `422` entrée invalide, `503` aucun modèle validé ou MLflow injoignable, `400` données d'entraînement absentes, `401` clé `X-API-Key` invalide (si `TRAIN_API_KEY` est défini).
 
+`TRAIN_API_KEY` est vide par défaut, donc `/train` est ouvert pour la démo. Les variables de `/predict` sont décrites dans `config/features_auto.yaml` (ou via `GET /schema`).
+
 La documentation interactive de l'API est accessible sur http://localhost:8000/docs.
 
 ## Travailler en local avec uv
