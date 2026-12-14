@@ -1,62 +1,477 @@
+
 <!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Prédiction du type de cancer</title>
+  <title>OncoPredict | Classification tumorale</title>
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
 </head>
+
 <body>
+
+<header class="navbar">
+  <div class="nav-container">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.7">
+          <path d="M4 3c0 9 16 9 16 18M20 3C20 12 4 12 4 21"/>
+          <path d="M5 6h14M8 9h8M8 15h8M5 18h14"/>
+        </svg>
+      </div>
+
+      <div>
+        <div class="brand-name">Onco<span>Predict</span></div>
+        <div class="brand-subtitle">
+          Intelligence artificielle & oncologie
+        </div>
+      </div>
+    </div>
+
+    <span class="project-tag">Projet universitaire</span>
+  </div>
+</header>
+
 <main>
-  <h1>Prédiction du type de cancer</h1>
-  <p class="hint">Remplissez les variables puis lancez la prédiction. <a href="/?example=true">Remplir avec un exemple</a></p>
 
-  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+  <section class="hero">
+    <span class="eyebrow">MACHINE LEARNING · TCGA</span>
 
-  {% if result %}
-  <div class="result">
-    <h2>Résultat : {{ result.prediction }}</h2>
-    <p>Version du modèle : <strong>{{ result.model_version }}</strong> · Inférence n° <code>{{ result.inference_id }}</code></p>
-    {% if result.probabilities %}
-    <table>
-      <tr><th>Type</th><th>Probabilité</th></tr>
-      {% for label, p in result.probabilities | dictsort(by='value', reverse=true) %}
-      <tr><td>{{ label }}</td><td>{{ '%.1f' | format(p * 100) }} %</td></tr>
-      {% endfor %}
-    </table>
-    {% endif %}
+    <h1>Analyse du profil tumoral</h1>
+
+    <p>
+      Plateforme expérimentale de classification des types de cancers
+      à partir de caractéristiques génétiques et cliniques.
+    </p>
+  </section>
+
+  <section class="stats">
+
+    <article class="stat-card">
+      <span class="stat-label">Variables à renseigner</span>
+      <strong>{{ features | default([]) | length }}</strong>
+      <span class="stat-detail">Champs visibles dans le formulaire</span>
+    </article>
+
+    <article class="stat-card">
+      <span class="stat-label">Variables automatisées</span>
+      <strong>{{ hidden_count | default(0) }}</strong>
+      <span class="stat-detail">Valeurs renseignées automatiquement</span>
+    </article>
+
+    <article class="stat-card">
+      <span class="stat-label">Classes étudiées</span>
+      <strong>6</strong>
+      <span class="stat-detail">Types de cancers du projet TCGA</span>
+    </article>
+
+  </section>
+
+  {% if simplified %}
+  <div class="genetic-help">
+    <strong>Formulaire simplifié</strong>
+    <p>
+      Les {{ features | length }} variables les plus importantes
+      sont affichées. Les {{ hidden_count }} autres sont automatiquement
+      renseignées à partir de valeurs de référence calculées sur
+      les données d'entraînement.
+      Le modèle reçoit ainsi {{ total_features }} variables.
+    </p>
+    <p>
+      Les valeurs automatiques sont des hypothèses statistiques,
+      et non des mesures effectuées sur le patient.
+    </p>
+  </div>
+  {% elif features %}
+  <div class="genetic-help">
+    <strong>Formulaire complet</strong>
+    <p>
+      La sélection simplifiée n'est pas disponible pour la
+      configuration actuelle. Toutes les variables attendues
+      par l'API sont affichées.
+    </p>
   </div>
   {% endif %}
 
-  {% if features %}
-  <form method="post">
-    {% for group, label in [('genetic', 'Données génétiques'), ('clinical', 'Données cliniques')] %}
-    <fieldset>
-      <legend>{{ label }}</legend>
-      <div class="grid">
-      {% for f in features if f.group == group %}
-        <label>{{ f.name }}
-          {% if f.type == 'categorical' %}
-          <select name="{{ f.name }}" required>
-            <option value="">--</option>
-            {% for c in f.choices %}<option value="{{ c }}" {% if values.get(f.name) | string == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
-          </select>
-          {% else %}
-          <input type="number" name="{{ f.name }}" required
-                 value="{{ values.get(f.name, '') }}"
-                 {% if f.type in ['binary', 'count'] %}min="0" step="1"{% else %}step="any"{% endif %}
-                 {% if f.type == 'binary' %}max="1"{% endif %}
-                 {% if f.min is defined %}min="{{ f.min }}"{% endif %}
-                 {% if f.max is defined %}max="{{ f.max }}"{% endif %}>
-          {% endif %}
-        </label>
-      {% endfor %}
-      </div>
-    </fieldset>
-    {% endfor %}
-    <button type="submit">Prédire</button>
-  </form>
+  {% if error %}
+  <div class="error" role="alert">
+    <strong>Impossible de réaliser la prédiction</strong>
+    <p>{{ error }}</p>
+  </div>
   {% endif %}
+
+  {% set cancer_names = {
+    'ovarian cancer - au': "Cancer de l'ovaire",
+    'liver cancer - riken, jp': 'Cancer du foie',
+    'malignant lymphoma - de': 'Lymphome malin',
+    'renal cell cancer - eu': 'Cancer rénal',
+    'chronic lymphocytic leukemia - es': 'Leucémie lymphoïde chronique',
+    'pancreatic cancer - au': 'Cancer du pancréas'
+  } %}
+
+  {% set field_names = {
+    'age': 'Âge du patient (années)',
+    'sex': 'Sexe du patient',
+    'n_mutations': 'Nombre total de mutations',
+    'smoking_status': 'Statut tabagique'
+  } %}
+
+  <div class="workspace">
+
+    <section class="form-panel">
+
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">PARAMÈTRES</span>
+          <h2>Informations de l'échantillon</h2>
+          <p>
+            Renseignez les variables nécessaires
+            à la classification.
+          </p>
+        </div>
+
+        <a class="example-button" href="/?example=true">
+          Charger un exemple
+        </a>
+      </div>
+
+      {% if features %}
+      <form method="post">
+
+        {% for group, label, description in [
+          ('clinical', 'Données cliniques',
+           'Caractéristiques cliniques du patient.'),
+          ('genetic', 'Données génétiques',
+           'Caractéristiques moléculaires de l’échantillon.')
+        ] %}
+
+        {% set group_features = features
+          | selectattr('group', 'equalto', group) | list %}
+
+        {% if group_features %}
+
+        <fieldset class="data-section">
+
+          <legend>
+            <span class="section-number">{{ loop.index }}</span>
+            {{ label }}
+          </legend>
+
+          <p class="section-description">
+            {{ description }}
+            {{ group_features | length }} variable(s) à renseigner.
+          </p>
+
+          {% if group == 'genetic' %}
+          <div class="genetic-help">
+            <strong>Codage des mutations</strong><br>
+            0 = absence de mutation enregistrée.<br>
+            1 = présence de mutation enregistrée.
+          </div>
+          {% endif %}
+
+          <div class="field-grid">
+
+            {% for f in group_features %}
+
+            <div class="field">
+
+              {% if f.type == 'binary' %}
+              <span class="field-name" id="label-{{ f.name }}">
+                {{ field_names.get(f.name, f.name) }}
+              </span>
+              {% else %}
+              <label class="field-name" for="field-{{ f.name }}">
+                {{ field_names.get(f.name, f.name) }}
+              </label>
+              {% endif %}
+
+              {% if f.type == 'categorical' %}
+
+              <select id="field-{{ f.name }}"
+                      name="{{ f.name }}"
+                      required>
+
+                <option value="">Sélectionner</option>
+
+                {% for c in f.choices %}
+
+                <option value="{{ c }}"
+                  {% if values.get(f.name) | string == c | string %}
+                    selected
+                  {% endif %}>
+
+                  {% if f.name == 'sex' and c in ['female', 'F'] %}
+                    Féminin
+                  {% elif f.name == 'sex' and c in ['male', 'M'] %}
+                    Masculin
+                  {% elif f.name == 'smoking_status' and c == 'never' %}
+                    Jamais fumé
+                  {% elif f.name == 'smoking_status' and c == 'former' %}
+                    Ancien fumeur
+                  {% elif f.name == 'smoking_status' and c == 'current' %}
+                    Fumeur actuel
+                  {% else %}
+                    {{ c }}
+                  {% endif %}
+
+                </option>
+
+                {% endfor %}
+
+              </select>
+
+              {% elif f.type == 'binary' %}
+
+              {% set current = values.get(f.name, '') | string | lower %}
+
+              <div class="binary-toggle"
+                   role="group"
+                   aria-labelledby="label-{{ f.name }}">
+
+                <input type="radio"
+                       id="{{ f.name }}_0"
+                       name="{{ f.name }}"
+                       value="0"
+                       required
+                       {% if current in ['0', '0.0', 'false'] %}
+                         checked
+                       {% endif %}>
+
+                <label for="{{ f.name }}_0">
+                  0 — Absence
+                </label>
+
+                <input type="radio"
+                       id="{{ f.name }}_1"
+                       name="{{ f.name }}"
+                       value="1"
+                       required
+                       {% if current in ['1', '1.0', 'true'] %}
+                         checked
+                       {% endif %}>
+
+                <label for="{{ f.name }}_1">
+                  1 — Présence
+                </label>
+
+              </div>
+
+              {% else %}
+
+              <input type="number"
+                     id="field-{{ f.name }}"
+                     name="{{ f.name }}"
+                     required
+                     value="{{ values.get(f.name, '') }}"
+
+                     placeholder="{% if f.name == 'age' %}Ex. : 62{% elif f.name == 'n_mutations' %}Ex. : 130{% else %}Saisir une valeur{% endif %}"
+
+                     {% if f.min is defined and f.min is not none %}
+                       min="{{ f.min }}"
+                     {% elif f.type == 'count' %}
+                       min="0"
+                     {% endif %}
+
+                     {% if f.max is defined and f.max is not none %}
+                       max="{{ f.max }}"
+                     {% endif %}
+
+                     {% if f.type == 'count' %}
+                       step="1"
+                     {% else %}
+                       step="any"
+                     {% endif %}>
+
+              {% endif %}
+
+            </div>
+
+            {% endfor %}
+
+          </div>
+
+        </fieldset>
+
+        {% endif %}
+
+        {% endfor %}
+
+        <div class="form-actions">
+
+          <a href="/" class="reset-button">
+            Réinitialiser
+          </a>
+
+          <button type="submit" class="predict-button">
+            Lancer la prédiction &rarr;
+          </button>
+
+        </div>
+
+      </form>
+
+      {% else %}
+
+        <p class="empty-message">
+          Les variables ne sont pas disponibles actuellement.
+        </p>
+
+      {% endif %}
+
+    </section>
+
+    <aside class="result-panel">
+
+      <span class="eyebrow">RÉSULTATS</span>
+      <h2>Rapport de classification</h2>
+
+      {% if result %}
+
+      <div class="prediction-card">
+
+        <span class="result-tag">Prédiction réalisée</span>
+
+        <p class="prediction-label">Classe prédite par le modèle</p>
+
+        <h3>
+          {{ cancer_names.get(result.prediction, result.prediction) }}
+        </h3>
+
+        <p class="original-label">{{ result.prediction }}</p>
+
+        {% if result.probabilities
+              and result.prediction in result.probabilities %}
+
+        <div class="prediction-score">
+          {{ '%.1f' | format(
+            result.probabilities[result.prediction] * 100
+          ) }} %
+        </div>
+
+        <span class="score-label">
+          Probabilité estimée par le modèle
+        </span>
+
+        {% endif %}
+
+      </div>
+
+      {% if result.probabilities %}
+
+      <div class="probabilities">
+
+        <h3>Distribution des probabilités</h3>
+
+        {% for label, p in result.probabilities
+              | dictsort(by='value', reverse=true) %}
+
+        <div class="probability-item">
+
+          <div class="probability-heading">
+            <span>{{ cancer_names.get(label, label) }}</span>
+            <strong>{{ '%.1f' | format(p * 100) }} %</strong>
+          </div>
+
+          <div class="progress-track"
+               role="progressbar"
+               aria-label="{{ cancer_names.get(label, label) }}"
+               aria-valuemin="0"
+               aria-valuemax="100"
+               aria-valuenow="{{ p * 100 }}">
+
+            <div class="progress-bar
+                 {% if label == result.prediction %}active{% endif %}"
+                 style="width: {{ p * 100 }}%">
+            </div>
+
+          </div>
+
+        </div>
+
+        {% endfor %}
+
+      </div>
+
+      <p class="probability-note">
+        Ces probabilités correspondent aux estimations du modèle
+        parmi les classes étudiées et non à un diagnostic clinique.
+      </p>
+
+      {% endif %}
+
+      <div class="model-info">
+
+        <div class="info-row">
+          <span>Version du modèle</span>
+          <strong>V{{ result.model_version }}</strong>
+        </div>
+
+        <div class="info-row">
+          <span>Variables renseignées</span>
+          <strong>{{ features | length }}</strong>
+        </div>
+
+        <div class="info-row">
+          <span>Valeurs automatiques</span>
+          <strong>{{ hidden_count | default(0) }}</strong>
+        </div>
+
+        <div class="info-row">
+          <span>Total des variables transmises</span>
+          <strong>{{ total_features | default(features | length) }}</strong>
+        </div>
+
+        <div class="inference-id">
+          <span>Identifiant de l'inférence</span>
+          <code>{{ result.inference_id }}</code>
+        </div>
+
+      </div>
+
+      {% else %}
+
+      <div class="empty-result">
+
+        <svg viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.5">
+          <path d="M3 17h4l3-10 4 13 3-8h4"/>
+        </svg>
+
+        <h3>Aucune analyse réalisée</h3>
+
+        <p>
+          Renseignez le formulaire puis lancez une prédiction
+          pour consulter les résultats ici.
+        </p>
+
+      </div>
+
+      {% endif %}
+
+      <div class="disclaimer">
+        <strong>Information importante</strong>
+        <p>
+          Cette application est un prototype pédagogique.
+          Les résultats ne constituent pas un diagnostic médical.
+          La simplification du formulaire peut réduire les
+          performances du modèle.
+          N'utilisez pas de données personnelles de patients réels.
+        </p>
+      </div>
+
+    </aside>
+
+  </div>
+
 </main>
+
+<footer>
+  <strong>OncoPredict</strong>
+  <span>Projet universitaire · Machine Learning · Données TCGA</span>
+  <span>À visée pédagogique et expérimentale</span>
+</footer>
+
 </body>
 </html>
